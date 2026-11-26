@@ -48,6 +48,7 @@ class FakeSTTProvider(SpeechToTextProvider):
         source: str,
         language: str = "en",
         is_final: bool = True,
+        task: str = "transcribe",
     ) -> List[TranscriptChunkResult]:
         self.calls.append(
             {
@@ -55,6 +56,7 @@ class FakeSTTProvider(SpeechToTextProvider):
                 "source": source,
                 "language": language,
                 "is_final": is_final,
+                "task": task,
             }
         )
         if not self._responses:
@@ -222,3 +224,23 @@ async def test_bilingual_language_config():
     assert len(flushed) == 1
     assert flushed[0].language == "bilingual_hi_en"
     assert stt.calls[0]["language"] == "bilingual_hi_en"
+
+
+@pytest.mark.asyncio
+async def test_stt_provider_receives_task_parameter():
+    stt = FakeSTTProvider(["Translated to English"])
+    tm = TranscriptManager(session_id="s-task", stt_provider=stt, task="translate")
+    assert tm.task == "translate"
+    await tm.process_audio_chunk("tab", make_sine_pcm(0.5))
+    flushed = await tm.flush("tab")
+    assert len(flushed) == 1
+    assert stt.calls[0].get("task") == "translate"
+
+
+def test_transcript_manager_tuned_latency_defaults():
+    tm = TranscriptManager(session_id="s-tuning", stt_provider=FakeSTTProvider([]))
+    assert tm.partial_interval_bytes == int(0.6 * BYTES_PER_SECOND)
+    assert tm.silence_finalize_bytes == int(0.4 * BYTES_PER_SECOND)
+    assert tm.task == "transcribe"
+    tm.set_task("translate")
+    assert tm.task == "translate"

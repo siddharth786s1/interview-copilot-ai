@@ -88,9 +88,10 @@ class TranscriptManager:
         session_id: str,
         stt_provider: SpeechToTextProvider,
         language: str = "en",
+        task: str = "transcribe",
         silence_rms_threshold: float = 0.008,
-        partial_interval_seconds: float = 1.2,
-        silence_finalize_seconds: float = 0.6,
+        partial_interval_seconds: float = 0.6,
+        silence_finalize_seconds: float = 0.4,
         max_utterance_seconds: float = 5.0,
         dedup_window_seconds: float = 15.0,
         on_event: Optional[Callable[[ManagedTranscriptEvent], Awaitable[None]]] = None,
@@ -98,6 +99,7 @@ class TranscriptManager:
         self.session_id = session_id
         self.stt_provider = stt_provider
         self.language = language
+        self.task = task or "transcribe"
         self.silence_rms_threshold = silence_rms_threshold
         self.partial_interval_bytes = int(partial_interval_seconds * BYTES_PER_SECOND)
         self.silence_finalize_bytes = int(silence_finalize_seconds * BYTES_PER_SECOND)
@@ -132,6 +134,10 @@ class TranscriptManager:
     def set_language(self, language: str) -> None:
         if language:
             self.language = language
+
+    def set_task(self, task: str) -> None:
+        if task in ("transcribe", "translate"):
+            self.task = task
 
     def _speaker_label(self, source: str) -> str:
         # Best-effort speaker label based on capture source
@@ -255,6 +261,7 @@ class TranscriptManager:
             source=source,
             language=self.language,
             is_final=is_final,
+            task=self.task,
         )
         total_ms = int((time.perf_counter() - t0) * 1000)
 

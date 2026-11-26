@@ -87,6 +87,7 @@ class WhisperProvider(SpeechToTextProvider):
         source: str,
         language: str,
         is_final: bool,
+        task: str = "transcribe",
     ) -> List[TranscriptChunkResult]:
         if not audio_pcm or len(audio_pcm) < 3200:  # < 100ms at 16kHz 16-bit
             return []
@@ -99,13 +100,15 @@ class WhisperProvider(SpeechToTextProvider):
 
         model = self._get_model()
         lang_arg = None if (not language or language in ("auto", "bilingual_hi_en")) else language
+        task_arg = task if task in ("transcribe", "translate") else "transcribe"
 
         segments, info = model.transcribe(
             audio_np,
             language=lang_arg,
-            beam_size=1 if not is_final else 3,
+            task=task_arg,
+            beam_size=1 if not is_final else 2,
             vad_filter=True,
-            vad_parameters={"min_silence_duration_ms": 300},
+            vad_parameters={"min_silence_duration_ms": 250},
             condition_on_previous_text=False,
         )
 
@@ -149,7 +152,8 @@ class WhisperProvider(SpeechToTextProvider):
         source: str,
         language: str = "en",
         is_final: bool = True,
+        task: str = "transcribe",
     ) -> List[TranscriptChunkResult]:
         return await asyncio.to_thread(
-            self._transcribe_sync, audio_pcm, source, language, is_final
+            self._transcribe_sync, audio_pcm, source, language, is_final, task
         )

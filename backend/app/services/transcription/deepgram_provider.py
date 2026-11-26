@@ -34,6 +34,7 @@ class DeepgramProvider(SpeechToTextProvider):
         source: str,
         language: str = "en",
         is_final: bool = True,
+        task: str = "transcribe",
     ) -> List[TranscriptChunkResult]:
         if not self._api_key or self._api_key == "your-deepgram-api-key-here":
             raise ProviderError("deepgram", "DEEPGRAM_API_KEY is not configured in .env")

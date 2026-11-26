@@ -39,6 +39,7 @@ class SpeechToTextProvider(ABC):
         source: str,
         language: str = "en",
         is_final: bool = True,
+        task: str = "transcribe",
     ) -> List[TranscriptChunkResult]:
         """
         Transcribe 16kHz, 16-bit signed little-endian mono PCM audio bytes.
