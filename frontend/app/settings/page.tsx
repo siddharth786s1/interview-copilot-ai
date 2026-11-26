@@ -134,11 +134,28 @@ export default function SettingsPage() {
                 className="w-full px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-200 focus:outline-none focus:border-emerald-500"
               >
                 <option value="tiny">tiny (fastest, lowest accuracy)</option>
-                <option value="base">base (recommended CPU balance)</option>
-                <option value="small">small</option>
+                <option value="base">base (recommended CPU balance ~300ms)</option>
+                <option value="small">small (accurate, low CPU latency ~500ms)</option>
                 <option value="medium">medium</option>
-                <option value="large-v3">large-v3</option>
+                <option value="large-v3">large-v3 (GPU recommended)</option>
               </select>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Tip: Use <strong className="text-emerald-400 font-mono">base</strong> or <strong className="text-emerald-400 font-mono">small</strong> for ultra-fast &lt;500ms CPU response; <strong className="text-zinc-400 font-mono">large-v3</strong> requires a dedicated GPU.
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">STT Real-Time Mode</label>
+              <select
+                value={settings.stt_task || 'transcribe'}
+                onChange={(e) => setSettings({ ...settings, stt_task: e.target.value as 'transcribe' | 'translate' })}
+                className="w-full px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-200 focus:outline-none focus:border-emerald-500"
+              >
+                <option value="transcribe">Transcribe (Keep Original Spoken Language)</option>
+                <option value="translate">Translate to English in Real-Time</option>
+              </select>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                When Translate is selected, spoken Hindi or other languages are automatically translated directly into English text as they are spoken.
+              </p>
             </div>
           </div>
         </div>

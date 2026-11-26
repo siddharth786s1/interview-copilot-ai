@@ -31,6 +31,7 @@ import {
   ScanEye,
   ChevronDown,
   ChevronUp,
+  Languages,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { useAudioCapture } from '@/hooks/useAudioCapture';
@@ -50,6 +51,7 @@ export default function SessionWorkspacePage() {
   const [loading, setLoading] = useState(true);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [language, setLanguage] = useState<string>('en');
+  const [sttTask, setSttTask] = useState<'transcribe' | 'translate'>('transcribe');
 
   // Workspace items
   const [transcript, setTranscript] = useState<TranscriptSegment[]>([]);
@@ -142,10 +144,12 @@ export default function SessionWorkspacePage() {
     sendAudioChunk,
     sendControl,
     sendLanguageConfig,
+    sendTaskConfig,
   } = useSessionWebSocket({
     sessionId,
     enabled: !!session && session.status !== 'ended',
     initialLanguage: language,
+    initialSttTask: sttTask,
     onFinalTranscript: handleFinalTranscript,
     onQuestionDetected: handleQuestionDetected,
     onAnswerStart: handleAnswerStart,
@@ -216,6 +220,9 @@ export default function SessionWorkspacePage() {
       if (cfg) {
         setSelectedStyle(cfg.default_answer_style);
         setLanguage(cfg.language || 'en');
+        if (cfg.stt_task === 'translate' || cfg.stt_task === 'transcribe') {
+          setSttTask(cfg.stt_task);
+        }
       }
       if (q.length > 0) {
         setActiveQuestion(q[q.length - 1]);
@@ -278,6 +285,12 @@ export default function SessionWorkspacePage() {
     setLanguage(newLang);
     sendLanguageConfig(newLang);
   };
+
+  const handleToggleSttTask = useCallback(() => {
+    const nextTask = sttTask === 'transcribe' ? 'translate' : 'transcribe';
+    setSttTask(nextTask);
+    sendTaskConfig(nextTask);
+  }, [sttTask, sendTaskConfig]);
 
   const requestAnswerGeneration = async (
     question: DetectedQuestion,
@@ -585,6 +598,22 @@ export default function SessionWorkspacePage() {
               </span>
             )}
           </div>
+
+          {/* STT Task Live Voice Translator Toggle */}
+          <button
+            type="button"
+            onClick={handleToggleSttTask}
+            disabled={session?.status === 'ended'}
+            className={`flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium border transition-colors disabled:opacity-50 ${
+              sttTask === 'translate'
+                ? 'bg-emerald-950/80 border-emerald-600 text-emerald-300 shadow-sm'
+                : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+            }`}
+            title="Toggle Real-Time Voice Translation: Transcribe speech in its original language, or translate Hindi/foreign speech directly to English."
+          >
+            <Languages className={`h-3 w-3 ${sttTask === 'translate' ? 'text-emerald-400' : 'text-zinc-400'}`} />
+            <span>{sttTask === 'translate' ? 'Translate -> EN (Live)' : 'Transcribe'}</span>
+          </button>
 
           <span>•</span>
 

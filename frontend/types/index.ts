@@ -37,6 +37,7 @@ export interface FewShotExample {
 export interface AppSettings {
   id: number;
   stt_provider: string;
+  stt_task?: 'transcribe' | 'translate';
   llm_provider: string;
   llm_model: string;
   whisper_model_size: string;

@@ -43,19 +43,21 @@ export interface UseSessionWebSocketOptions {
   sessionId: string;
   enabled: boolean;
   initialLanguage?: string;
+  initialSttTask?: 'transcribe' | 'translate';
   onFinalTranscript?: (segment: TranscriptSegment) => void;
   onQuestionDetected?: (question: DetectedQuestion) => void;
   onAnswerStart?: (payload: { questionId: string; style: string; needsCustomization: boolean }) => void;
   onAnswerChunk?: (payload: { questionId: string; text: string }) => void;
   onAnswerComplete?: (answer: GeneratedAnswer) => void;
   onAnswerError?: (payload: { questionId?: string; code: string; message: string }) => void;
-  onServerStatus?: (status: { session_status?: string; language?: string }) => void;
+  onServerStatus?: (status: { session_status?: string; language?: string; stt_task?: string }) => void;
 }
 
 export function useSessionWebSocket({
   sessionId,
   enabled,
   initialLanguage = 'en',
+  initialSttTask = 'transcribe',
   onFinalTranscript,
   onQuestionDetected,
   onAnswerStart,
@@ -83,6 +85,11 @@ export function useSessionWebSocket({
   const onAnswerErrorRef = useRef(onAnswerError);
   const onStatusRef = useRef(onServerStatus);
   const languageRef = useRef(initialLanguage);
+  const sttTaskRef = useRef<'transcribe' | 'translate'>(initialSttTask);
+
+  useEffect(() => {
+    sttTaskRef.current = initialSttTask;
+  }, [initialSttTask]);
 
   useEffect(() => {
     onFinalRef.current = onFinalTranscript;
@@ -210,6 +217,7 @@ export function useSessionWebSocket({
             onStatusRef.current?.({
               session_status: data.session_status,
               language: data.language,
+              stt_task: data.stt_task,
             });
           } else if (data.type === 'error') {
             const msg = data.message || data.code || 'Streaming error';
@@ -283,8 +291,8 @@ export function useSessionWebSocket({
         if (cancelled) return;
         reconnectAttempt = 0;
         setAudioWsStatus('connected');
-        // Sync current language setting upon (re)connect
-        ws.send(JSON.stringify({ type: 'config', language: languageRef.current }));
+        // Sync current language and STT task setting upon (re)connect
+        ws.send(JSON.stringify({ type: 'config', language: languageRef.current, task: sttTaskRef.current }));
       };
 
       ws.onclose = () => {
@@ -331,6 +339,14 @@ export function useSessionWebSocket({
     }
   }, []);
 
+  const sendTaskConfig = useCallback((task: 'transcribe' | 'translate') => {
+    sttTaskRef.current = task;
+    const ws = audioWsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'config', task }));
+    }
+  }, []);
+
   return {
     wsStatus,
     audioWsStatus,
@@ -340,5 +356,6 @@ export function useSessionWebSocket({
     sendAudioChunk,
     sendControl,
     sendLanguageConfig,
+    sendTaskConfig,
   };
 }
