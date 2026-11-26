@@ -19,6 +19,7 @@ class SettingsResponse(BaseModel):
     llm_model: str
     whisper_model_size: str
     language: str
+    stt_task: str = "transcribe"
     default_answer_style: str
     default_technical_depth: str
     theme: str
@@ -44,6 +45,7 @@ class SettingsUpdate(BaseModel):
     llm_model: Optional[str] = None
     whisper_model_size: Optional[str] = None
     language: Optional[str] = None
+    stt_task: Optional[str] = None
     default_answer_style: Optional[str] = None
     default_technical_depth: Optional[str] = None
     theme: Optional[str] = None

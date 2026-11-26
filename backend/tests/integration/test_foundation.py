@@ -168,3 +168,14 @@ async def test_settings_update(client):
     assert body["theme"] == "light"
     assert body["default_answer_style"] == "detailed"
     assert body["conversation_mode"] is False
+
+
+@pytest.mark.asyncio
+async def test_settings_stt_task_configuration(client):
+    res = await client.get("/api/settings/")
+    assert res.status_code == 200
+    assert res.json().get("stt_task") == "transcribe"
+
+    update_res = await client.patch("/api/settings/", json={"stt_task": "translate"})
+    assert update_res.status_code == 200
+    assert update_res.json().get("stt_task") == "translate"

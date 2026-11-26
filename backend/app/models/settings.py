@@ -22,6 +22,7 @@ class AppSettings(SQLModel, table=True):
     llm_model: str = Field(default="gemini-3.5-flash-lite")
     whisper_model_size: str = Field(default="base")
     language: str = Field(default="en")
+    stt_task: str = Field(default="transcribe")
     default_answer_style: str = Field(default="short")
     default_technical_depth: str = Field(default="medium")
     theme: str = Field(default="dark")

@@ -52,6 +52,7 @@ async def init_db() -> None:
             ("custom_instructions", "TEXT NOT NULL DEFAULT ''"),
             ("few_shot_examples", "TEXT"),
             ("active_learning_paradigms", "TEXT"),
+            ("stt_task", "VARCHAR NOT NULL DEFAULT 'transcribe'"),
         ]
         for col_name, col_ddl in additive_columns:
             if col_name not in existing_cols:

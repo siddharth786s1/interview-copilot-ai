@@ -53,6 +53,7 @@ def _to_response(row: AppSettings) -> SettingsResponse:
         llm_model=row.llm_model,
         whisper_model_size=row.whisper_model_size,
         language=row.language,
+        stt_task=row.stt_task,
         default_answer_style=row.default_answer_style,
         default_technical_depth=row.default_technical_depth,
         theme=row.theme,

@@ -348,6 +348,7 @@ class SessionConnectionManager:
         self,
         session_id: str,
         language: str = "en",
+        task: str = "transcribe",
     ) -> TranscriptManager:
         if session_id not in self._transcript_managers:
             provider = self.stt_provider_factory()
@@ -397,6 +398,7 @@ class SessionConnectionManager:
                 session_id=session_id,
                 stt_provider=provider,
                 language=language,
+                task=task,
                 on_event=handle_event,
             )
             self._audio_sources.setdefault(session_id, {"tab": False, "mic": False})

@@ -34,7 +34,21 @@ async def audio_websocket(websocket: WebSocket, session_id: str):
     await websocket.accept()
     logger.info("Audio WS connected for session %s", session_id)
 
-    tm = ws_manager.get_or_create_transcript_manager(session_id)
+    initial_lang = "en"
+    initial_task = "transcribe"
+    try:
+        from sqlmodel import select
+        from app.models.settings import AppSettings
+        async with ws_manager.db_session_factory() as db:
+            settings_res = await db.execute(select(AppSettings).where(AppSettings.id == 1))
+            app_cfg = settings_res.scalar_one_or_none()
+            if app_cfg:
+                initial_lang = app_cfg.language or "en"
+                initial_task = getattr(app_cfg, "stt_task", "transcribe") or "transcribe"
+    except Exception as e:
+        logger.warning("Could not read settings for initial audio config: %s", e)
+
+    tm = ws_manager.get_or_create_transcript_manager(session_id, language=initial_lang, task=initial_task)
 
     try:
         while True:
@@ -94,6 +108,7 @@ async def audio_websocket(websocket: WebSocket, session_id: str):
                                 "session_id": session_id,
                                 "session_status": "paused",
                                 "language": tm.language,
+                                "stt_task": tm.task,
                             },
                         )
                     elif action == "resume":
@@ -105,6 +120,7 @@ async def audio_websocket(websocket: WebSocket, session_id: str):
                                 "session_id": session_id,
                                 "session_status": "active",
                                 "language": tm.language,
+                                "stt_task": tm.task,
                             },
                         )
                     elif action == "flush":
@@ -125,6 +141,11 @@ async def audio_websocket(websocket: WebSocket, session_id: str):
                     if language:
                         tm.set_language(language)
                         logger.info("Session %s language set to '%s'", session_id, language)
+                    task = payload.get("task")
+                    if task:
+                        tm.set_task(task)
+                        logger.info("Session %s STT task set to '%s'", session_id, task)
+                    if language or task:
                         await ws_manager.broadcast(
                             session_id,
                             {
@@ -132,6 +153,7 @@ async def audio_websocket(websocket: WebSocket, session_id: str):
                                 "session_id": session_id,
                                 "session_status": "paused" if tm.paused else "active",
                                 "language": tm.language,
+                                "stt_task": tm.task,
                             },
                         )
 
