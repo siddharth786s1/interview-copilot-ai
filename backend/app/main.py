@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.database.connection import init_db
-from app.api.routes import health, sessions, resume, knowledge_base, history, mock_interview, app_settings, transcription
+from app.api.routes import health, sessions, resume, knowledge_base, history, mock_interview, app_settings, transcription, openai_compat
 from app.api.websockets import audio_ws, session_ws
 
 
@@ -55,6 +55,7 @@ app.include_router(history.router, prefix="/api/history", tags=["history"])
 app.include_router(mock_interview.router, prefix="/api/mock", tags=["mock-interview"])
 app.include_router(app_settings.router, prefix="/api/settings", tags=["settings"])
 app.include_router(transcription.router, prefix="/api/transcription", tags=["transcription"])
+app.include_router(openai_compat.router, prefix="/v1", tags=["openai-compat"])
 
 # WebSocket routes
 app.include_router(audio_ws.router)
