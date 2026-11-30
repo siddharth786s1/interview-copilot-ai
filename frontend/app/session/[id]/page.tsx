@@ -32,6 +32,7 @@ import {
   ChevronDown,
   ChevronUp,
   Languages,
+  Keyboard,
 } from 'lucide-react';
 import { api } from '@/services/api';
 import { useAudioCapture } from '@/hooks/useAudioCapture';
@@ -52,6 +53,7 @@ export default function SessionWorkspacePage() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [language, setLanguage] = useState<string>('en');
   const [sttTask, setSttTask] = useState<'transcribe' | 'translate'>('transcribe');
+  const [lastHandyEventTime, setLastHandyEventTime] = useState<number>(0);
 
   // Workspace items
   const [transcript, setTranscript] = useState<TranscriptSegment[]>([]);
@@ -70,6 +72,9 @@ export default function SessionWorkspacePage() {
   const [screenStripOpen, setScreenStripOpen] = useState(true);
 
   const handleFinalTranscript = useCallback((seg: TranscriptSegment) => {
+    if ((seg as { provider?: string }).provider === 'handy') {
+      setLastHandyEventTime(Date.now());
+    }
     setTranscript((prev) => {
       if (prev.some((existing) => existing.id === seg.id)) return prev;
       return [...prev, seg];
@@ -644,6 +649,19 @@ export default function SessionWorkspacePage() {
                 ? 'Reconnecting WS...'
                 : 'WS Disconnected'}
             </span>
+          </span>
+
+          {/* Handy Offline STT Indicator */}
+          <span
+            className={`inline-flex items-center gap-1.5 font-mono px-2 py-0.5 rounded border text-[10px] ${
+              Date.now() - lastHandyEventTime < 5000
+                ? 'bg-emerald-950/60 border-emerald-600 text-emerald-300 shadow-sm'
+                : 'bg-zinc-900 border-zinc-800 text-zinc-500'
+            }`}
+            title="Handy offline desktop push-to-talk integration status (http://127.0.0.1:8000/v1)"
+          >
+            <Keyboard className={`h-3 w-3 ${Date.now() - lastHandyEventTime < 5000 ? 'text-emerald-400 animate-pulse' : 'text-zinc-500'}`} />
+            <span>{Date.now() - lastHandyEventTime < 5000 ? 'Handy STT (Active)' : 'Handy STT (Ready)'}</span>
           </span>
 
           <span>•</span>

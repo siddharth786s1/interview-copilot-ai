@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Save, Sliders, CheckCircle2, Trash2, Sparkles, Plus, X } from 'lucide-react';
+import { ArrowLeft, Save, Sliders, CheckCircle2, Trash2, Sparkles, Plus, X, Keyboard, ExternalLink } from 'lucide-react';
 import { api } from '@/services/api';
 import { AppSettings, FewShotExample } from '@/types';
 
@@ -155,6 +155,55 @@ export default function SettingsPage() {
               </select>
               <p className="text-[11px] text-zinc-500 mt-1">
                 When Translate is selected, spoken Hindi or other languages are automatically translated directly into English text as they are spoken.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Handy Offline Dictation Integration */}
+        <div className="p-6 rounded-xl border border-zinc-800 bg-zinc-900/40 space-y-4">
+          <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
+            <h2 className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+              <Keyboard className="h-4 w-4 text-emerald-400" />
+              Handy Offline Desktop Dictation (cjpais/Handy)
+            </h2>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-800/60 text-emerald-400 font-mono">
+              100% Offline &amp; Free
+            </span>
+          </div>
+
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            Use <a href="https://github.com/cjpais/Handy" target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:underline inline-flex items-center gap-0.5">Handy <ExternalLink className="h-3 w-3" /></a> for cross-platform global push-to-talk speech dictation across Windows, macOS, and Linux. When configured, speaking through Handy automatically streams text into your active Interview Copilot session.
+          </p>
+
+          <div className="space-y-3 pt-1">
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">
+                Handy Custom LLM URL (Recommended GUI Integration)
+              </label>
+              <input
+                type="text"
+                readOnly
+                value="http://127.0.0.1:8000/v1"
+                className="w-full px-3 py-2 text-xs font-mono bg-zinc-950 border border-zinc-800 rounded-lg text-emerald-400 select-all"
+              />
+              <p className="text-[11px] text-zinc-500 mt-1">
+                In Handy Settings &rarr; Post-Processing / LLM, set Provider to &quot;Custom (OpenAI)&quot; and paste this URL.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1">
+                Direct Ingestion Webhook / REST API
+              </label>
+              <input
+                type="text"
+                readOnly
+                value="http://127.0.0.1:8000/api/transcription/ingest"
+                className="w-full px-3 py-2 text-xs font-mono bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-400 select-all"
+              />
+              <p className="text-[11px] text-zinc-500 mt-1">
+                For command-line pipes and background scripts (e.g. <code>python desktop_companion/handy_bridge.py</code>).
               </p>
             </div>
           </div>
