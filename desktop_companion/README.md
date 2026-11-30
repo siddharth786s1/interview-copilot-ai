@@ -32,3 +32,34 @@ python wasapi_bridge.py --session-id <SESSION_ID> --mic
 ```
 
 Press `Ctrl+C` at any time to flush remaining audio and stop capture cleanly.
+
+---
+
+# Handy Offline STT Desktop Companion (`cjpais/Handy`)
+
+[Handy](https://github.com/cjpais/Handy) is a free, open-source, completely offline speech-to-text desktop app running local Whisper and Silero VAD with global hotkeys (push-to-talk / toggle-to-talk).
+
+Interview Copilot AI integrates seamlessly with Handy using two methods:
+
+### Method 1: Handy Custom LLM Hook (Recommended for GUI Users)
+
+In the Handy Desktop Application settings:
+1. Open **Settings** -> **Post Processing / LLM Configuration**.
+2. Set Provider to **Custom / OpenAI-Compatible**.
+3. Set Base URL to:
+   ```
+   http://127.0.0.1:8000/v1
+   ```
+4. Whenever you speak using Handy's global push-to-talk shortcut, the speech is automatically ingested into your active Interview Copilot session while immediately typing into your desktop window.
+
+### Method 2: Pass-Through CLI Bridge (`handy_bridge.py`)
+
+A zero-dependency CLI filter that pipes text to Interview Copilot without affecting external typing:
+
+```powershell
+# Direct speech ingestion
+python desktop_companion\handy_bridge.py --text "My dictated speech"
+
+# Stdin pipe mode
+echo "Speech content" | python desktop_companion\handy_bridge.py
+```
