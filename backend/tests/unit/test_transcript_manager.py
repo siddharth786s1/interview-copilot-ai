@@ -239,8 +239,25 @@ async def test_stt_provider_receives_task_parameter():
 
 def test_transcript_manager_tuned_latency_defaults():
     tm = TranscriptManager(session_id="s-tuning", stt_provider=FakeSTTProvider([]))
-    assert tm.partial_interval_bytes == int(0.6 * BYTES_PER_SECOND)
+    assert tm.partial_interval_bytes == int(0.9 * BYTES_PER_SECOND)
     assert tm.silence_finalize_bytes == int(0.4 * BYTES_PER_SECOND)
     assert tm.task == "transcribe"
     tm.set_task("translate")
     assert tm.task == "translate"
+
+
+@pytest.mark.asyncio
+async def test_legacy_stt_provider_without_task_parameter():
+    class LegacySTT(SpeechToTextProvider):
+        @property
+        def name(self) -> str:
+            return "legacy"
+
+        async def transcribe_pcm(self, audio_pcm: bytes, source: str, language: str = "en", is_final: bool = True):
+            return [TranscriptChunkResult(text="Legacy provider output", source=source, is_final=is_final)]
+
+    tm = TranscriptManager(session_id="s-legacy", stt_provider=LegacySTT(), task="translate")
+    await tm.process_audio_chunk("tab", make_sine_pcm(0.5))
+    events = await tm.flush("tab")
+    assert len(events) == 1
+    assert events[0].text == "Legacy provider output"

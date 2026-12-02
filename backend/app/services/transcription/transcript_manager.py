@@ -3,6 +3,7 @@ TranscriptManager — Manages streaming audio buffers, silence-based utterance
 segmentation, partial vs finalized results, timestamps, and duplicate suppression.
 """
 import asyncio
+import inspect
 import logging
 import re
 import time
@@ -90,7 +91,7 @@ class TranscriptManager:
         language: str = "en",
         task: str = "transcribe",
         silence_rms_threshold: float = 0.008,
-        partial_interval_seconds: float = 0.6,
+        partial_interval_seconds: float = 0.9,
         silence_finalize_seconds: float = 0.4,
         max_utterance_seconds: float = 5.0,
         dedup_window_seconds: float = 15.0,
@@ -100,6 +101,14 @@ class TranscriptManager:
         self.stt_provider = stt_provider
         self.language = language
         self.task = task or "transcribe"
+        sig = inspect.signature(stt_provider.transcribe_pcm)
+        self._provider_accepts_task = (
+            "task" in sig.parameters
+            or any(
+                p.kind == inspect.Parameter.VAR_KEYWORD
+                for p in sig.parameters.values()
+            )
+        )
         self.silence_rms_threshold = silence_rms_threshold
         self.partial_interval_bytes = int(partial_interval_seconds * BYTES_PER_SECOND)
         self.silence_finalize_bytes = int(silence_finalize_seconds * BYTES_PER_SECOND)
@@ -256,13 +265,21 @@ class TranscriptManager:
             buf.last_partial_norm = ""
 
         t0 = time.perf_counter()
-        results = await self.stt_provider.transcribe_pcm(
-            audio_snapshot,
-            source=source,
-            language=self.language,
-            is_final=is_final,
-            task=self.task,
-        )
+        if self._provider_accepts_task:
+            results = await self.stt_provider.transcribe_pcm(
+                audio_snapshot,
+                source=source,
+                language=self.language,
+                is_final=is_final,
+                task=self.task,
+            )
+        else:
+            results = await self.stt_provider.transcribe_pcm(
+                audio_snapshot,
+                source=source,
+                language=self.language,
+                is_final=is_final,
+            )
         total_ms = int((time.perf_counter() - t0) * 1000)
 
         emitted: List[ManagedTranscriptEvent] = []
