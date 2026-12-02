@@ -53,7 +53,8 @@ export default function SessionWorkspacePage() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [language, setLanguage] = useState<string>('en');
   const [sttTask, setSttTask] = useState<'transcribe' | 'translate'>('transcribe');
-  const [lastHandyEventTime, setLastHandyEventTime] = useState<number>(0);
+  const [handyActive, setHandyActive] = useState<boolean>(false);
+  const handyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Workspace items
   const [transcript, setTranscript] = useState<TranscriptSegment[]>([]);
@@ -71,15 +72,34 @@ export default function SessionWorkspacePage() {
   const [screenPrompt, setScreenPrompt] = useState('');
   const [screenStripOpen, setScreenStripOpen] = useState(true);
 
+  const triggerHandyActive = useCallback(() => {
+    setHandyActive(true);
+    if (handyTimerRef.current) {
+      clearTimeout(handyTimerRef.current);
+    }
+    handyTimerRef.current = setTimeout(() => {
+      setHandyActive(false);
+      handyTimerRef.current = null;
+    }, 5000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (handyTimerRef.current) {
+        clearTimeout(handyTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleFinalTranscript = useCallback((seg: TranscriptSegment) => {
-    if ((seg as { provider?: string }).provider === 'handy') {
-      setLastHandyEventTime(Date.now());
+    if (seg.provider === 'handy') {
+      triggerHandyActive();
     }
     setTranscript((prev) => {
       if (prev.some((existing) => existing.id === seg.id)) return prev;
       return [...prev, seg];
     });
-  }, []);
+  }, [triggerHandyActive]);
 
   const handleQuestionDetected = useCallback((q: DetectedQuestion) => {
     setQuestions((prev) => {
@@ -256,9 +276,13 @@ export default function SessionWorkspacePage() {
   }, [session]);
 
   // Scroll transcript to bottom on new finalized or partial segments
+  // Also pulse Handy STT indicator on incoming partial Handy events
   useEffect(() => {
+    if (Object.values(partialSegments).some((p) => p?.provider === 'handy')) {
+      triggerHandyActive();
+    }
     transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [transcript, partialSegments]);
+  }, [transcript, partialSegments, triggerHandyActive]);
 
   // Session status controls
   const handleStatusChange = async (newStatus: 'active' | 'paused' | 'ended') => {
@@ -654,14 +678,14 @@ export default function SessionWorkspacePage() {
           {/* Handy Offline STT Indicator */}
           <span
             className={`inline-flex items-center gap-1.5 font-mono px-2 py-0.5 rounded border text-[10px] ${
-              Date.now() - lastHandyEventTime < 5000
+              handyActive
                 ? 'bg-emerald-950/60 border-emerald-600 text-emerald-300 shadow-sm'
                 : 'bg-zinc-900 border-zinc-800 text-zinc-500'
             }`}
             title="Handy offline desktop push-to-talk integration status (http://127.0.0.1:8000/v1)"
           >
-            <Keyboard className={`h-3 w-3 ${Date.now() - lastHandyEventTime < 5000 ? 'text-emerald-400 animate-pulse' : 'text-zinc-500'}`} />
-            <span>{Date.now() - lastHandyEventTime < 5000 ? 'Handy STT (Active)' : 'Handy STT (Ready)'}</span>
+            <Keyboard className={`h-3 w-3 ${handyActive ? 'text-emerald-400 animate-pulse' : 'text-zinc-500'}`} />
+            <span>{handyActive ? 'Handy STT (Active)' : 'Handy STT (Ready)'}</span>
           </span>
 
           <span>•</span>
@@ -794,15 +818,15 @@ export default function SessionWorkspacePage() {
                   <div
                     key={seg.id}
                     className={`p-3 rounded-lg border ${
-                      seg.source === 'tab'
+                      seg.source === 'tab' || seg.source === 'question'
                         ? 'bg-purple-950/20 border-purple-900/40 text-purple-100'
                         : 'bg-zinc-900/50 border-zinc-800 text-zinc-100'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1 text-[10px] text-zinc-500 font-mono">
                       <div className="flex items-center gap-1.5">
-                        <span className={`font-semibold uppercase ${seg.source === 'tab' ? 'text-purple-300' : 'text-emerald-400'}`}>
-                          {seg.speaker_label || (seg.source === 'tab' ? 'Interviewer' : 'Me')}
+                        <span className={`font-semibold uppercase ${seg.source === 'tab' || seg.source === 'question' ? 'text-purple-300' : 'text-emerald-400'}`}>
+                          {seg.speaker_label || (seg.source === 'tab' || seg.source === 'question' ? 'Interviewer' : 'Me')}
                         </span>
                         <span className="text-[9px] text-zinc-600">(final)</span>
                       </div>
@@ -813,14 +837,14 @@ export default function SessionWorkspacePage() {
                 ))}
 
                 {/* Live Partial Transcript Segments (distinctly styled) */}
-                {(['tab', 'mic'] as const).map((src) => {
+                {(['tab', 'question', 'mic'] as const).map((src) => {
                   const partial = partialSegments[src];
                   if (!partial) return null;
                   return (
                     <div
                       key={`partial-${src}`}
                       className={`p-3 rounded-lg border border-dashed animate-pulse ${
-                        src === 'tab'
+                        src === 'tab' || src === 'question'
                           ? 'bg-purple-950/10 border-purple-800/50 text-purple-300/80'
                           : 'bg-zinc-900/30 border-zinc-700/70 text-zinc-400'
                       }`}

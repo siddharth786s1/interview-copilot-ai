@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 from typing import Any, List, Optional
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolve repository root so .env and storage/ work identically regardless of CWD
@@ -31,8 +31,19 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # CORS — supports JSON list or comma-separated origins + optional regex (e.g. https://.*\.vercel\.app)
-    cors_origins: List[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    cors_origins: List[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+    ]
     cors_origin_regex: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _default_dev_cors_regex(self) -> "Settings":
+        if self.environment == "development" and not self.cors_origin_regex:
+            self.cors_origin_regex = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
+        return self
 
     @field_validator("cors_origins", mode="before")
     @classmethod

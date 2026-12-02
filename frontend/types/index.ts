@@ -58,12 +58,13 @@ export interface AppSettings {
 export interface TranscriptSegment {
   id: string;
   session_id: string;
-  source: 'tab' | 'mic' | 'manual';
+  source: 'tab' | 'mic' | 'manual' | 'question';
   speaker_label?: string | null;
   text: string;
   is_final: boolean;
   timestamp: string;
   sequence: number;
+  provider?: string;
 }
 
 export interface DetectedQuestion {

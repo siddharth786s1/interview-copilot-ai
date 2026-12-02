@@ -25,7 +25,7 @@ async def _resolve_session(
     """
     Resolves the target session:
     1. If session_id is provided, fetch that exact session.
-    2. If not provided, find the most recently updated active session.
+    2. If not provided, find the most recent active session.
     3. If none active, find the most recently created session.
     4. If none found, raise 404 error (never create ghost sessions).
     """
@@ -39,23 +39,25 @@ async def _resolve_session(
             )
         return sess
 
-    # Find active session
+    # Find most recent active session safely (tolerant of >1 active rows)
     active_res = await db.execute(
         select(Session)
         .where(Session.status == "active")
         .order_by(Session.created_at.desc())
+        .limit(1)
     )
-    active_sess = active_res.scalar_one_or_none()
+    active_sess = active_res.scalars().first()
     if active_sess:
         return active_sess
 
-    # Fallback to created session
+    # Fallback to most recently created session
     created_res = await db.execute(
         select(Session)
         .where(Session.status == "created")
         .order_by(Session.created_at.desc())
+        .limit(1)
     )
-    created_sess = created_res.scalar_one_or_none()
+    created_sess = created_res.scalars().first()
     if created_sess:
         return created_sess
 
@@ -76,12 +78,55 @@ async def ingest_transcription(
 ):
     """
     Ingest finalized or partial text from Handy or external offline STT companion.
-    Persists TranscriptSegment, broadcasts WebSocket events, and feeds question detection.
+    - When is_final=True: persists TranscriptSegment, broadcasts WebSocket event,
+      and evaluates QuestionDetectionEngine.
+    - When is_final=False: broadcasts partial WebSocket event only without polluting
+      database history or triggering premature answer generation.
     """
+    cleaned_text = payload.text.strip()
+    if not cleaned_text:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Transcription text must not be empty or whitespace only.",
+        )
+
     target_session = await _resolve_session(db, payload.session_id)
     session_id = target_session.id
 
-    # Determine sequence number
+    speaker_label = payload.speaker_label or (
+        "Interviewer" if payload.source in ("tab", "question") else "Me"
+    )
+    now = datetime.now(timezone.utc)
+
+    if not payload.is_final:
+        partial_id = f"partial-{session_id}-{int(now.timestamp() * 1000)}"
+        await ws_manager.broadcast(
+            session_id,
+            {
+                "type": "transcript",
+                "session_id": session_id,
+                "segment_id": partial_id,
+                "source": payload.source,
+                "speaker_label": speaker_label,
+                "text": cleaned_text,
+                "is_final": False,
+                "timestamp": now.isoformat(),
+                "sequence": 0,
+                "language": payload.language,
+                "provider": payload.provider,
+                "latency_ms": payload.latency_ms or 0,
+            },
+        )
+        return TranscriptionIngestResponse(
+            status="ok",
+            session_id=session_id,
+            segment_id=partial_id,
+            text=cleaned_text,
+            source=payload.source,
+            speaker_label=speaker_label,
+        )
+
+    # Determine sequence number for finalized persistence
     seq_res = await db.execute(
         select(func.max(TranscriptSegment.sequence)).where(
             TranscriptSegment.session_id == session_id
@@ -90,32 +135,28 @@ async def ingest_transcription(
     max_seq = seq_res.scalar()
     seq = (max_seq or 0) + 1
 
-    cleaned_text = payload.text.strip()
-    speaker_label = payload.speaker_label or (
-        "Interviewer" if payload.source in ("tab", "question") else "Me"
-    )
-
     segment = TranscriptSegment(
         session_id=session_id,
         source=payload.source,
         speaker_label=speaker_label,
         text=cleaned_text,
-        is_final=payload.is_final,
+        is_final=True,
         sequence=seq,
-        timestamp=datetime.now(timezone.utc),
+        timestamp=now,
     )
     db.add(segment)
     await db.commit()
     await db.refresh(segment)
 
-    # Broadcast event to session WebSocket subscribers
+    # Broadcast event to session WebSocket subscribers with canonical DB segment_id
     ws_event = {
         "type": "transcript",
         "session_id": session_id,
+        "segment_id": segment.id,
         "source": segment.source,
         "speaker_label": segment.speaker_label,
         "text": segment.text,
-        "is_final": segment.is_final,
+        "is_final": True,
         "timestamp": segment.timestamp.isoformat(),
         "sequence": segment.sequence,
         "language": payload.language,

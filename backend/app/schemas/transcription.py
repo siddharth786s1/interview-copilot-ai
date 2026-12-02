@@ -1,7 +1,7 @@
 """
 Pydantic schemas for external and offline speech-to-text transcription ingestion.
 """
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -15,7 +15,7 @@ class TranscriptionIngestInput(BaseModel):
         max_length=10000,
         description="Transcribed text from Handy or external STT.",
     )
-    source: str = Field(
+    source: Literal["mic", "tab", "question"] = Field(
         default="mic",
         description="Audio source: 'mic' (Candidate), 'tab' (Interviewer), or 'question'.",
     )

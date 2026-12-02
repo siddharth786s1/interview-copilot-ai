@@ -28,13 +28,15 @@ export type WsConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | '
 export interface LiveTranscriptEvent {
   type: 'transcript';
   session_id: string;
-  source: 'tab' | 'mic' | 'manual';
+  segment_id?: string;
+  source: 'tab' | 'mic' | 'manual' | 'question';
   speaker_label?: string | null;
   text: string;
   is_final: boolean;
   timestamp: string;
   sequence: number;
   language?: string;
+  provider?: string;
   confidence?: number;
   latency_ms?: number;
 }
@@ -158,7 +160,7 @@ export function useSessionWebSocket({
           if (data.type === 'transcript') {
             const ev = data as LiveTranscriptEvent;
             const seg: TranscriptSegment = {
-              id: `ws-${ev.session_id}-${ev.sequence}`,
+              id: ev.segment_id || `ws-${ev.session_id}-${ev.sequence}`,
               session_id: ev.session_id,
               source: ev.source,
               speaker_label: ev.speaker_label,
@@ -166,6 +168,7 @@ export function useSessionWebSocket({
               is_final: ev.is_final,
               timestamp: ev.timestamp,
               sequence: ev.sequence,
+              provider: ev.provider,
             };
 
             if (typeof ev.latency_ms === 'number') {

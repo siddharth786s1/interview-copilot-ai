@@ -5,13 +5,11 @@ into the active interview session, and immediately echoes back the text for desk
 """
 import logging
 import time
-from typing import Optional
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
 
-from app.api.routes.transcription import _resolve_session, ingest_transcription
+from app.api.routes.transcription import ingest_transcription
 from app.database.connection import get_session
 from app.schemas.openai_compat import (
     ChatCompletionChoice,
@@ -39,29 +37,27 @@ async def chat_completions(
     Extracts transcribed speech, ingests it into active interview session,
     and returns exact text so Handy pastes it immediately into the active window.
     """
-    # Extract the user text from messages
     text_content = ""
     for msg in reversed(payload.messages):
-        if msg.role == "user" and msg.content:
+        if msg.role == "user" and msg.content is not None:
             if isinstance(msg.content, str):
                 text_content = msg.content
                 break
             elif isinstance(msg.content, list):
-                # Multimodal or chunk list
                 parts = [
-                    p.get("text", "")
+                    p["text"]
                     for p in msg.content
-                    if isinstance(p, dict) and "text" in p
+                    if isinstance(p, dict) and isinstance(p.get("text"), str)
                 ]
                 text_content = " ".join(parts).strip()
                 break
 
-    if not text_content:
+    if not text_content.strip():
         return ChatCompletionResponse(
             created=int(time.time()),
             choices=[
                 ChatCompletionChoice(
-                    message=ChatCompletionResponseMessage(content="")
+                    message=ChatCompletionResponseMessage(content=text_content)
                 )
             ],
         )

@@ -40,7 +40,7 @@ def process_bridge_input(
     payload = {
         "text": cleaned,
         "source": source,
-        "speaker_label": speaker_label or ("Interviewer" if source == "tab" else "Me"),
+        "speaker_label": speaker_label or ("Interviewer" if source in ("tab", "question") else "Me"),
         "provider": provider,
         "is_final": True,
         "auto_detect_questions": True,
